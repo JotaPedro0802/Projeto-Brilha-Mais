@@ -13,14 +13,12 @@ import {
   Pizza,
   Settings,
   Check,
-  RefreshCw,
   LogOut,
-  Database,
   AlertCircle,
 } from "lucide-react";
 import { ORDER_STATUS_FLOW } from "../config/storeConfig.js";
 import { PRODUCT_CATEGORIES } from "../data/seedData.js";
-import { authService, buildDatabaseExportSnapshot } from "../services/dataService.js";
+import { buildDatabaseExportSnapshot } from "../services/dataService.js";
 import { formatCurrency } from "../utils/formatters.js";
 
 const EMPTY_PRODUCT_FORM = {
@@ -34,9 +32,8 @@ const EMPTY_PRODUCT_FORM = {
 
 /**
  * Painel Administrativo da Pizzaria Marchellu's:
- * - Usa Supabase Auth (e-mail/senha + role 'admin') quando configurado via .env
- * - Mantém PIN local demonstrativo como fallback quando rodando sem Supabase
- * - Gestão de Pedidos, Cardápio e Configurações sincronizados
+ * - Autenticação por PIN (padrão: 1234, editável em Configurações)
+ * - Gestão de Pedidos, Cardápio e Configurações
  */
 export default function AdminModal({
   isOpen,
@@ -44,7 +41,6 @@ export default function AdminModal({
   orders,
   settings,
   onClose,
-  onRefreshOrders,
   onCreateProduct,
   onUpdateProduct,
   onDeleteProduct,
@@ -53,17 +49,9 @@ export default function AdminModal({
   onClearOrders,
   onSaveSettings,
 }) {
-  const remoteAuthEnabled = authService.isRemoteAuthEnabled();
-
-  const [localAuthenticated, setLocalAuthenticated] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
   const [pinInput, setPinInput] = useState("");
-
-  const [authUser, setAuthUser] = useState(null);
-  const [isRemoteAdmin, setIsRemoteAdmin] = useState(false);
-  const [emailInput, setEmailInput] = useState("");
-  const [passwordInput, setPasswordInput] = useState("");
-  const [authLoading, setAuthLoading] = useState(false);
-  const [authError, setAuthError] = useState("");
+  const [pinError, setPinError] = useState("");
 
   const [activeTab, setActiveTab] = useState("orders");
   const [productForm, setProductForm] = useState(EMPTY_PRODUCT_FORM);
@@ -74,41 +62,9 @@ export default function AdminModal({
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const isAuthenticated = remoteAuthEnabled
-    ? Boolean(authUser && isRemoteAdmin)
-    : localAuthenticated;
-
   useEffect(() => {
     setSettingsDraft(settings);
   }, [settings]);
-
-  useEffect(() => {
-    if (!remoteAuthEnabled) return undefined;
-
-    let active = true;
-    authService.getSessionInfo().then(({ user, isAdmin }) => {
-      if (!active) return;
-      setAuthUser(user);
-      setIsRemoteAdmin(isAdmin);
-    });
-
-    const unsubscribe = authService.onAuthStateChange(({ user, isAdmin }) => {
-      if (!active) return;
-      setAuthUser(user);
-      setIsRemoteAdmin(isAdmin);
-    });
-
-    return () => {
-      active = false;
-      unsubscribe();
-    };
-  }, [remoteAuthEnabled]);
-
-  useEffect(() => {
-    if (isOpen && remoteAuthEnabled && isAuthenticated && onRefreshOrders) {
-      onRefreshOrders().catch(() => {});
-    }
-  }, [isOpen, remoteAuthEnabled, isAuthenticated, onRefreshOrders]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -156,48 +112,12 @@ export default function AdminModal({
   function handlePinSubmit(e) {
     e.preventDefault();
     if (pinInput.trim() === String(settings.adminPin || "1234")) {
-      setLocalAuthenticated(true);
-      setAuthError("");
+      setAuthenticated(true);
+      setPinError("");
       setPinInput("");
     } else {
-      setAuthError("PIN incorreto. Tente novamente.");
+      setPinError("PIN incorreto. Tente novamente.");
     }
-  }
-
-  async function handleRemoteLoginSubmit(e) {
-    e.preventDefault();
-    if (!emailInput.trim() || !passwordInput) {
-      setAuthError("Informe e-mail e senha.");
-      return;
-    }
-    setAuthLoading(true);
-    setAuthError("");
-    try {
-      const { user, isAdmin } = await authService.signIn(emailInput, passwordInput);
-      setAuthUser(user);
-      setIsRemoteAdmin(isAdmin);
-      setPasswordInput("");
-      if (!isAdmin) {
-        setAuthError(
-          "Login realizado, mas sua conta ainda não possui permissão de administrador (role: 'admin' em app_metadata)."
-        );
-      }
-    } catch (err) {
-      setAuthError(err?.message || "Não foi possível entrar. Verifique e-mail e senha.");
-    } finally {
-      setAuthLoading(false);
-    }
-  }
-
-  async function handleSignOut() {
-    if (remoteAuthEnabled) {
-      await authService.signOut();
-      setAuthUser(null);
-      setIsRemoteAdmin(false);
-    } else {
-      setLocalAuthenticated(false);
-    }
-    setAuthError("");
   }
 
   async function handleProductSubmit(e) {
@@ -293,21 +213,20 @@ export default function AdminModal({
               <span /> GESTÃO MARCHELLU&apos;S
             </span>
             <h2 id="admin-title">Painel Administrativo</h2>
-            <div className="admin-header-meta">
-              <span className={`admin-mode-pill ${remoteAuthEnabled ? "remote" : "local"}`}>
-                <Database size={12} />
-                {remoteAuthEnabled ? "Supabase ativo" : "Modo local (sem .env)"}
-              </span>
-              {isAuthenticated && (
+            {authenticated && (
+              <div className="admin-header-meta">
                 <button
                   type="button"
                   className="admin-signout-btn"
-                  onClick={handleSignOut}
+                  onClick={() => {
+                    setAuthenticated(false);
+                    setPinError("");
+                  }}
                 >
                   <LogOut size={12} /> Sair
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
           <button
             type="button"
@@ -319,113 +238,36 @@ export default function AdminModal({
           </button>
         </div>
 
-        {!isAuthenticated ? (
-          remoteAuthEnabled ? (
-            <form className="admin-pin-box" onSubmit={handleRemoteLoginSubmit}>
-              <div className="pin-icon-ring">
-                <Lock size={26} />
-              </div>
-              <h3>Entrar com Supabase Auth</h3>
-              <p>
-                Autentique-se com sua conta administrativa do Supabase para gerenciar
-                pedidos, cardápio e configurações.
-              </p>
-
-              <label className="field-label" htmlFor="admin-email-input">
-                E-mail
-              </label>
-              <input
-                id="admin-email-input"
-                type="email"
-                value={emailInput}
-                onChange={(e) => {
-                  setEmailInput(e.target.value);
-                  setAuthError("");
-                }}
-                placeholder="admin@marchellus.com.br"
-                autoFocus
-              />
-
-              <label className="field-label" htmlFor="admin-pass-input">
-                Senha
-              </label>
-              <input
-                id="admin-pass-input"
-                type="password"
-                value={passwordInput}
-                onChange={(e) => {
-                  setPasswordInput(e.target.value);
-                  setAuthError("");
-                }}
-                placeholder="Sua senha"
-              />
-
-              {authError && <span className="field-error">{authError}</span>}
-
-              {authUser && !isRemoteAdmin && (
-                <div className="admin-warning">
-                  Usuário conectado: <strong>{authUser.email}</strong>. Para liberar o
-                  painel, execute no SQL Editor do Supabase:
-                  <br />
-                  <code>
-                    update auth.users set raw_app_meta_data =
-                    coalesce(raw_app_meta_data, &apos;&#123;&#125;&apos;::jsonb) ||
-                    &apos;&#123;&quot;role&quot;:&quot;admin&quot;&#125;&apos;::jsonb
-                    where email = &apos;{authUser.email}&apos;;
-                  </code>
-                </div>
-              )}
-
-              <button
-                type="submit"
-                className="btn-primary full"
-                disabled={authLoading}
-              >
-                {authLoading ? "Entrando..." : "Entrar no painel"}
-              </button>
-
-              {authUser && (
-                <button
-                  type="button"
-                  className="btn-outline-gold full"
-                  style={{ marginTop: 10 }}
-                  onClick={handleSignOut}
-                >
-                  Trocar conta
-                </button>
-              )}
-            </form>
-          ) : (
-            <form className="admin-pin-box" onSubmit={handlePinSubmit}>
-              <div className="pin-icon-ring">
-                <Lock size={26} />
-              </div>
-              <h3>Acesso da equipe (Modo local)</h3>
-              <p>
-                Digite o PIN administrativo local para gerenciar pedidos, produtos e
-                configurações enquanto o Supabase não está configurado.
-              </p>
-              <label className="field-label" htmlFor="admin-pin-input">
-                PIN de acesso
-              </label>
-              <input
-                id="admin-pin-input"
-                type="password"
-                inputMode="numeric"
-                value={pinInput}
-                onChange={(e) => {
-                  setPinInput(e.target.value);
-                  setAuthError("");
-                }}
-                placeholder="Digite o PIN"
-                autoFocus
-              />
-              {authError && <span className="field-error">{authError}</span>}
-              <button type="submit" className="btn-primary full">
-                Entrar no painel
-              </button>
-            </form>
-          )
+        {!authenticated ? (
+          <form className="admin-pin-box" onSubmit={handlePinSubmit}>
+            <div className="pin-icon-ring">
+              <Lock size={26} />
+            </div>
+            <h3>Acesso da equipe</h3>
+            <p>
+              Digite o PIN administrativo para gerenciar pedidos, produtos e
+              configurações da pizzaria.
+            </p>
+            <label className="field-label" htmlFor="admin-pin-input">
+              PIN de acesso
+            </label>
+            <input
+              id="admin-pin-input"
+              type="password"
+              inputMode="numeric"
+              value={pinInput}
+              onChange={(e) => {
+                setPinInput(e.target.value);
+                setPinError("");
+              }}
+              placeholder="Digite o PIN"
+              autoFocus
+            />
+            {pinError && <span className="field-error">{pinError}</span>}
+            <button type="submit" className="btn-primary full">
+              Entrar no painel
+            </button>
+          </form>
         ) : (
           <>
             {feedback && (
@@ -500,39 +342,21 @@ export default function AdminModal({
                     ))}
                   </select>
 
-                  <div className="admin-toolbar-actions">
-                    {remoteAuthEnabled && onRefreshOrders && (
-                      <button
-                        type="button"
-                        className="btn-outline-gold small-btn"
-                        onClick={() =>
-                          onRefreshOrders()
-                            .then(() => showToast("Pedidos atualizados."))
-                            .catch((err) =>
-                              showError(err, "Erro ao buscar pedidos.")
-                            )
-                        }
-                      >
-                        <RefreshCw size={13} /> Atualizar
-                      </button>
-                    )}
-
-                    {orders.length > 0 && (
-                      <button
-                        type="button"
-                        className="btn-danger-ghost"
-                        onClick={() =>
-                          Promise.resolve(onClearOrders())
-                            .then(() => showToast("Histórico de pedidos limpo."))
-                            .catch((err) =>
-                              showError(err, "Erro ao limpar pedidos.")
-                            )
-                        }
-                      >
-                        <Trash2 size={14} /> Limpar histórico
-                      </button>
-                    )}
-                  </div>
+                  {orders.length > 0 && (
+                    <button
+                      type="button"
+                      className="btn-danger-ghost"
+                      onClick={() =>
+                        Promise.resolve(onClearOrders())
+                          .then(() => showToast("Histórico de pedidos limpo."))
+                          .catch((err) =>
+                            showError(err, "Erro ao limpar pedidos.")
+                          )
+                      }
+                    >
+                      <Trash2 size={14} /> Limpar histórico
+                    </button>
+                  )}
                 </div>
 
                 {filteredOrders.length === 0 ? (
@@ -941,23 +765,21 @@ export default function AdminModal({
                         <option value="average">Cobrar média dos sabores</option>
                       </select>
                     </div>
-                    {!remoteAuthEnabled && (
-                      <div>
-                        <label className="field-label" htmlFor="cfg-pin">
-                          PIN administrativo (local)
-                        </label>
-                        <input
-                          id="cfg-pin"
-                          value={settingsDraft.adminPin}
-                          onChange={(e) =>
-                            setSettingsDraft({
-                              ...settingsDraft,
-                              adminPin: e.target.value,
-                            })
-                          }
-                        />
-                      </div>
-                    )}
+                    <div>
+                      <label className="field-label" htmlFor="cfg-pin">
+                        PIN administrativo
+                      </label>
+                      <input
+                        id="cfg-pin"
+                        value={settingsDraft.adminPin}
+                        onChange={(e) =>
+                          setSettingsDraft({
+                            ...settingsDraft,
+                            adminPin: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
                   </div>
 
                   <label className="field-label" htmlFor="cfg-hours">
@@ -997,21 +819,10 @@ export default function AdminModal({
                 </form>
 
                 <div className="admin-warning">
-                  {remoteAuthEnabled ? (
-                    <>
-                      <strong>Supabase conectado:</strong> Produtos, opções,
-                      configurações e pedidos são sincronizados com o PostgreSQL
-                      via RLS e protegidos por Supabase Auth.
-                    </>
-                  ) : (
-                    <>
-                      <strong>Modo local ativo:</strong> Preencha{" "}
-                      <code>.env</code> com <code>VITE_SUPABASE_URL</code> e{" "}
-                      <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> (veja{" "}
-                      <code>.env.example</code> e <code>supabase/migrations/</code>)
-                      para ativar o banco na nuvem.
-                    </>
-                  )}
+                  <strong>Arquitetura pronta para banco de dados:</strong> Os
+                  repositórios em <code>src/services/dataService.js</code> isolam
+                  produtos, pedidos e configurações do armazenamento local,
+                  mantendo compatibilidade com o Supabase.
                 </div>
               </div>
             )}

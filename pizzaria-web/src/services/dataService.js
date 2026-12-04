@@ -113,6 +113,16 @@ function mapRemoteSettings(row, currentLocal) {
   };
 }
 
+async function hasRemoteAdminSession() {
+  if (!supabase) return false;
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data?.session?.user?.app_metadata?.role === "admin";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Serviço de autenticação administrativa via Supabase Auth.
  */
@@ -208,7 +218,7 @@ export const productRepository = {
     const current = this.list();
     const normalizedInput = normalizeProduct(payload);
 
-    if (supabase) {
+    if (await hasRemoteAdminSession()) {
       const { data, error } = await supabase
         .from("products")
         .insert({
@@ -243,7 +253,7 @@ export const productRepository = {
     const target = current.find((item) => item.id === id);
     const merged = normalizeProduct({ ...(target || {}), ...patch, id });
 
-    if (supabase) {
+    if (await hasRemoteAdminSession()) {
       const dbPatch = {};
       if ("name" in patch) dbPatch.name = merged.name;
       if ("category" in patch) {
@@ -279,7 +289,7 @@ export const productRepository = {
   async remove(id) {
     const current = this.list();
 
-    if (supabase) {
+    if (await hasRemoteAdminSession()) {
       const { error } = await supabase.from("products").delete().eq("id", id);
       if (error) throw error;
     }
@@ -290,7 +300,7 @@ export const productRepository = {
   },
 
   async resetToDefault() {
-    if (supabase) {
+    if (await hasRemoteAdminSession()) {
       const current = await this.fetchRemote();
       const existingNames = new Set(current.map((p) => p.name.toLowerCase()));
       const missing = INITIAL_PRODUCTS.filter(
@@ -401,7 +411,7 @@ export const orderRepository = {
   },
 
   async fetchRemote() {
-    if (!supabase) return this.list();
+    if (!(await hasRemoteAdminSession())) return this.list();
     const { data, error } = await supabase
       .from("orders")
       .select("*, order_items(*)")
@@ -483,7 +493,7 @@ export const orderRepository = {
   },
 
   async updateStatus(orderId, status) {
-    if (supabase) {
+    if (await hasRemoteAdminSession()) {
       const { error } = await supabase
         .from("orders")
         .update({ status })
@@ -500,7 +510,7 @@ export const orderRepository = {
   },
 
   async clearAll() {
-    if (supabase) {
+    if (await hasRemoteAdminSession()) {
       const { error } = await supabase
         .from("orders")
         .delete()
@@ -543,7 +553,7 @@ export const settingsRepository = {
   async save(nextSettings) {
     const merged = { ...DEFAULT_STORE_CONFIG, ...nextSettings };
 
-    if (supabase) {
+    if (await hasRemoteAdminSession()) {
       const { data, error } = await supabase
         .from("store_settings")
         .update({

@@ -8,12 +8,14 @@ import PizzaBuilderModal from "./components/PizzaBuilderModal.jsx";
 import CartDrawer from "./components/CartDrawer.jsx";
 import CheckoutModal from "./components/CheckoutModal.jsx";
 import AdminModal from "./components/AdminModal.jsx";
+import PwaStatusBar from "./components/PwaStatusBar.jsx";
 import {
   cartStorage,
   orderRepository,
   productRepository,
   settingsRepository,
 } from "./services/dataService.js";
+import { isIosSafari, isStandaloneDisplay } from "./services/pwaService.js";
 
 /**
  * Componente raiz da Pizzaria Marchellu's.
@@ -33,12 +35,54 @@ export default function App() {
   const [notice, setNotice] = useState("");
   const toastTimerRef = useRef(null);
 
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
+  const [installPromptEvent, setInstallPromptEvent] = useState(null);
+  const [updateRegistration, setUpdateRegistration] = useState(null);
+  const [dismissedInstall, setDismissedInstall] = useState(() => {
+    try {
+      return sessionStorage.getItem("marchellus:pwa-dismissed") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const showIosHint = useMemo(
+    () => !isStandaloneDisplay() && isIosSafari(),
+    []
+  );
+
   useEffect(() => {
     cartStorage.save(cart);
   }, [cart]);
 
   useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    const handleBeforeInstall = (e) => {
+      e.preventDefault();
+      setInstallPromptEvent(e);
+    };
+    const handleAppInstalled = () => {
+      setInstallPromptEvent(null);
+      showNotice("Aplicativo instalado com sucesso!");
+    };
+    const handleSwUpdate = (e) => {
+      setUpdateRegistration(e.detail);
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+    window.addEventListener("appinstalled", handleAppInstalled);
+    window.addEventListener("marchellus-sw-update", handleSwUpdate);
+
     return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+      window.removeEventListener("appinstalled", handleAppInstalled);
+      window.removeEventListener("marchellus-sw-update", handleSwUpdate);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
@@ -120,11 +164,44 @@ export default function App() {
     return order;
   }
 
+  async function handleInstallApp() {
+    if (!installPromptEvent) return;
+    installPromptEvent.prompt();
+    const result = await installPromptEvent.userChoice;
+    if (result?.outcome === "accepted") {
+      setInstallPromptEvent(null);
+    }
+  }
+
+  function handleDismissInstall() {
+    setDismissedInstall(true);
+    try {
+      sessionStorage.setItem("marchellus:pwa-dismissed", "1");
+    } catch {
+      // Ignora caso sessionStorage esteja indisponível
+    }
+  }
+
+  function handleApplyUpdate() {
+    if (updateRegistration?.waiting && "serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener(
+        "controllerchange",
+        () => window.location.reload(),
+        { once: true }
+      );
+      updateRegistration.waiting.postMessage({ type: "SKIP_WAITING" });
+    } else {
+      window.location.reload();
+    }
+  }
+
   return (
     <div className="app">
       <Header
         settings={settings}
         cartCount={cartCount}
+        canInstall={Boolean(installPromptEvent)}
+        onInstallApp={handleInstallApp}
         onOpenCart={() => setCartOpen(true)}
         onOpenBuilder={() => handleOpenBuilder(null)}
         onOpenAdmin={() => setAdminOpen(true)}
@@ -160,6 +237,17 @@ export default function App() {
           {notice}
         </div>
       )}
+
+      <PwaStatusBar
+        isOnline={isOnline}
+        canInstall={Boolean(installPromptEvent)}
+        showIosHint={showIosHint}
+        updateRegistration={updateRegistration}
+        dismissedInstall={dismissedInstall}
+        onInstall={handleInstallApp}
+        onDismissInstall={handleDismissInstall}
+        onApplyUpdate={handleApplyUpdate}
+      />
 
       <PizzaBuilderModal
         isOpen={builderOpen}

@@ -2,7 +2,16 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import "./styles.css";
+import { registerServiceWorker } from "./services/pwaService.js";
+
+registerServiceWorker((registration) => {
+  window.dispatchEvent(
+    new CustomEvent("marchellus-sw-update", { detail: registration })
+  );
+});
 
 createRoot(document.getElementById("root")).render(
-  <React.StrictMode><App /></React.StrictMode>
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
 );

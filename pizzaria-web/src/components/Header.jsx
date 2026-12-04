@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Flame, ShoppingBag, Menu, X, Lock, Sparkles } from "lucide-react";
+import { Flame, ShoppingBag, Menu, X, Lock, Sparkles, Download } from "lucide-react";
 
 /**
  * Cabeçalho fixo responsivo com navegação desktop, menu mobile e acesso ao carrinho.
@@ -7,6 +7,8 @@ import { Flame, ShoppingBag, Menu, X, Lock, Sparkles } from "lucide-react";
 export default function Header({
   settings,
   cartCount,
+  canInstall,
+  onInstallApp,
   onOpenCart,
   onOpenBuilder,
   onOpenAdmin,
@@ -58,6 +60,18 @@ export default function Header({
           {settings.isOpen ? "Aberto" : "Fechado"}
         </span>
 
+        {canInstall && (
+          <button
+            type="button"
+            className="install-chip-btn"
+            onClick={onInstallApp}
+            title="Instalar aplicativo da Pizzaria Marchellu's"
+          >
+            <Download size={14} />
+            <span>Instalar app</span>
+          </button>
+        )}
+
         <button
           type="button"
           className="cart-button"
@@ -98,6 +112,18 @@ export default function Header({
             >
               <Sparkles size={16} /> Montar pizza personalizada
             </button>
+            {canInstall && (
+              <button
+                type="button"
+                className="mobile-drawer-btn"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onInstallApp();
+                }}
+              >
+                <Download size={16} /> Instalar aplicativo
+              </button>
+            )}
             <button
               type="button"
               className="mobile-drawer-btn muted"

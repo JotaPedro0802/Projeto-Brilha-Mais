@@ -2146,3 +2146,130 @@ img {
     padding: 22px 16px;
   }
 }
+
+
+/* =========================
+   PWA INSTALL & OFFLINE UI
+========================= */
+.install-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border-gold);
+  background: rgba(212, 175, 55, 0.14);
+  color: var(--gold-bright);
+  padding: 8px 13px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  transition: all 0.2s ease;
+}
+
+.install-chip-btn:hover {
+  background: rgba(212, 175, 55, 0.24);
+}
+
+.pwa-offline-bar {
+  position: fixed;
+  top: 80px;
+  left: 0;
+  right: 0;
+  z-index: 39;
+  background: #221b11;
+  border-bottom: 1px solid var(--border-gold);
+  color: var(--gold-soft);
+  padding: 9px 6%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.pwa-floating-banner {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 55;
+  width: min(410px, calc(100vw - 32px));
+  background: rgba(20, 18, 15, 0.96);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: var(--shadow-lg);
+}
+
+.pwa-banner-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border-gold);
+  flex-shrink: 0;
+}
+
+.pwa-banner-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.pwa-banner-copy strong,
+.pwa-floating-banner > div > strong {
+  display: block;
+  font-size: 13px;
+  color: var(--gold-soft);
+}
+
+.pwa-banner-copy small,
+.pwa-floating-banner > div > small {
+  display: block;
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  margin-top: 2px;
+}
+
+.pwa-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.pwa-banner-btn {
+  padding: 9px 13px;
+  font-size: 12px;
+}
+
+.pwa-close-btn {
+  width: 30px;
+  height: 30px;
+}
+
+.inline-share-icon {
+  display: inline;
+  vertical-align: middle;
+  color: var(--gold-bright);
+}
+
+@media (max-width: 760px) {
+  .install-chip-btn {
+    display: none;
+  }
+
+  .pwa-offline-bar {
+    top: 70px;
+    font-size: 11px;
+  }
+
+  .pwa-floating-banner {
+    right: 16px;
+    left: 16px;
+    bottom: 16px;
+    width: auto;
+  }
+}

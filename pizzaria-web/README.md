@@ -1,40 +1,28 @@
-# Pizzaria Marchellu's — Sistema Web de Cardápio & Pedidos
+# Pizzaria Marchellu's — Sistema Web (PWA + Supabase)
 
-Aplicação web responsiva em React + Vite com identidade visual **preto e dourado** para a **Pizzaria Marchellu's**.
+Aplicação web responsiva (PWA) em React + Vite com identidade visual **preto e dourado** para a **Pizzaria Marchellu's**, integrada ao **Supabase** (PostgreSQL + RLS + Supabase Auth) com cache local para funcionamento offline.
 
-## Funcionalidades implementadas
-- **Página inicial sofisticada**: Hero com fotografia profissional, paleta preto & dourado, status em tempo real e chamadas para ação.
-- **Nossa história**: Apresentação institucional da pizzaria, métricas de fermentação/forno e diferenciais.
-- **Cardápio digital completo**: Filtros por categoria (`Tradicionais`, `Especiais`, `Premium`, `Doces`, `Entradas`, `Bebidas`) e busca em tempo real por sabor ou ingrediente.
-- **Personalização de pizzas**: Escolha de tamanho (4 fatias a 12 fatias), até 2 sabores (meio a meio), borda recheada, adicionais opcionais, observações e quantidade.
-- **Carrinho de compras persistente**: Controle de quantidade, remoção individual, limpeza e aviso de frete grátis no Delivery.
-- **PWA (Progressive Web App)**: Manifesto web (`manifest.webmanifest`), ícones em preto e dourado (`192x192`, `512x512`, `maskable` e `apple-touch-icon`), Service Worker com cache offline (`public/sw.js`), banner de instalação e aviso de modo offline.
-- **Pedidos para Delivery, Retirada e Consumo no salão**: Formulário validado com campos específicos por modalidade e envio formatado para o WhatsApp oficial **(11) 93326-1545**.
-- **Painel administrativo** (PIN padrão demonstrativo: `1234`):
-  - Gestão de pedidos recebidos e atualização de status (`Novo`, `Em preparo`, `Pronto / Em entrega`, `Concluído`, `Cancelado`).
-  - Cadastro, edição, pausa (disponibilidade), exclusão e restauração de produtos do cardápio.
-  - Configurações da loja (status aberto/fechado, taxa de entrega, WhatsApp, regra de meio a meio, PIN) e exportação JSON para backup/migração.
+## Funcionalidades
+- **Página inicial e história**: Hero com foto profissional, paleta preto & dourado e seção institucional.
+- **Cardápio digital e personalização**: Categorias, busca em tempo real, tamanho (4 a 12 fatias), até 2 sabores (meio a meio), borda recheada, adicionais e observações.
+- **Carrinho persistente e Checkout WhatsApp**: Modalidades **Delivery** e **Retirada** com envio formatado para o WhatsApp **(11) 93326-1545**.
+- **Painel administrativo**: Gestão de pedidos (`Novo` → `Concluído`/`Cancelado`), CRUD completo do cardápio e configurações da loja.
+- **PWA**: Manifesto web, ícones `192x192` e `512x512` (incluindo `maskable`), Service Worker com cache offline (`public/sw.js`) e prompt de instalação.
 
-## Arquitetura preparada para banco de dados
-```
-src/
-├── config/storeConfig.js        # Constantes institucionais e regras padrão
-├── data/seedData.js             # Catálogo inicial, tamanhos, bordas e adicionais
-├── services/dataService.js      # Repositórios (productRepository, orderRepository, settingsRepository, cartStorage)
-├── utils/formatters.js          # Formatação BRL/telefone, cálculo de preços e mensagem WhatsApp
-└── components/
-    ├── Header.jsx
-    ├── HeroSection.jsx
-    ├── StorySection.jsx
-    ├── MenuSection.jsx
-    ├── PizzaBuilderModal.jsx
-    ├── CartDrawer.jsx
-    ├── CheckoutModal.jsx
-    ├── AdminModal.jsx
-    └── ContactFooter.jsx
-```
+## Integração com Supabase
+1. Crie um projeto no [Supabase](https://supabase.com/).
+2. No **SQL Editor** do Supabase, execute em ordem:
+   - `pizzaria-web/supabase/migrations/001_initial_schema.sql`
+   - `pizzaria-web/supabase/seed.sql`
+3. Crie um usuário administrador em **Authentication → Users** e promova-o executando no SQL Editor:
+   ```sql
+   update auth.users
+   set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"admin"}'::jsonb
+   where email = 'seu-email-admin@exemplo.com';
+   ```
+4. Copie `pizzaria-web/.env.example` para `pizzaria-web/.env` e preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
 
-Para conectar ao **Supabase, Firebase ou API REST**, basta substituir a implementação dos métodos em `src/services/dataService.js` mantendo as mesmas assinaturas de dados.
+> Enquanto `.env` não for preenchido, o app funciona normalmente em modo local (`localStorage` + PIN `1234`).
 
 ## Como executar
 ```bash

@@ -48,12 +48,14 @@ export default function CheckoutModal({
 }) {
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
   const [submittedOrder, setSubmittedOrder] = useState(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
     setErrors({});
+    setSubmitting(false);
     setSubmittedOrder(null);
     setCopied(false);
   }, [isOpen]);
@@ -97,51 +99,58 @@ export default function CheckoutModal({
     return Object.keys(nextErrors).length === 0;
   }
 
-  function handleFinishOrder(e) {
+  async function handleFinishOrder(e) {
     e.preventDefault();
-    if (!cart.length || !validateForm()) return;
+    if (!cart.length || submitting || !validateForm()) return;
 
-    const orderPayload = {
-      customerName: form.customerName.trim(),
-      customerPhone: form.customerPhone.trim(),
-      type: form.type,
-      address: form.address.trim(),
-      neighborhood: form.neighborhood.trim(),
-      reference: form.reference.trim(),
-      pickupNote: form.pickupNote.trim(),
-      payment: form.type === "Delivery" ? form.payment : "",
-      change:
-        form.type === "Delivery" && form.payment === "Dinheiro"
-          ? form.change.trim()
-          : "",
-      notes: form.notes.trim(),
-      items: cart.map((item) => ({
-        name: item.name,
-        detail: item.detail,
-        price: item.price,
-        qty: item.qty,
-      })),
-      subtotal: totals.subtotal,
-      deliveryFee: totals.deliveryFee,
-      total: totals.total,
-    };
+    setSubmitting(true);
+    try {
+      const orderPayload = {
+        customerName: form.customerName.trim(),
+        customerPhone: form.customerPhone.trim(),
+        type: form.type,
+        address: form.address.trim(),
+        neighborhood: form.neighborhood.trim(),
+        reference: form.reference.trim(),
+        pickupNote: form.pickupNote.trim(),
+        payment: form.type === "Delivery" ? form.payment : "",
+        change:
+          form.type === "Delivery" && form.payment === "Dinheiro"
+            ? form.change.trim()
+            : "",
+        notes: form.notes.trim(),
+        items: cart.map((item) => ({
+          productId: item.productId ?? null,
+          isCustomPizza: Boolean(item.isCustomPizza),
+          name: item.name,
+          detail: item.detail,
+          price: item.price,
+          qty: item.qty,
+        })),
+        subtotal: totals.subtotal,
+        deliveryFee: totals.deliveryFee,
+        total: totals.total,
+      };
 
-    const createdOrder = onCreateOrder(orderPayload);
-    const whatsappText = buildWhatsAppOrderMessage({
-      order: createdOrder,
-      storeName: settings.storeName,
-    });
-    const whatsappUrl = `https://wa.me/${sanitizeWhatsappNumber(
-      settings.whatsappNumber
-    )}?text=${encodeURIComponent(whatsappText)}`;
+      const createdOrder = await onCreateOrder(orderPayload);
+      const whatsappText = buildWhatsAppOrderMessage({
+        order: createdOrder,
+        storeName: settings.storeName,
+      });
+      const whatsappUrl = `https://wa.me/${sanitizeWhatsappNumber(
+        settings.whatsappNumber
+      )}?text=${encodeURIComponent(whatsappText)}`;
 
-    setSubmittedOrder({
-      order: createdOrder,
-      whatsappText,
-      whatsappUrl,
-    });
+      setSubmittedOrder({
+        order: createdOrder,
+        whatsappText,
+        whatsappUrl,
+      });
 
-    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function handleCopySummary() {
@@ -401,8 +410,9 @@ export default function CheckoutModal({
               </div>
             </div>
 
-            <button type="submit" className="btn-primary full">
-              <MessageCircle size={18} /> Enviar pedido pelo WhatsApp
+            <button type="submit" className="btn-primary full" disabled={submitting}>
+              <MessageCircle size={18} />{" "}
+              {submitting ? "Registrando pedido..." : "Enviar pedido pelo WhatsApp"}
             </button>
 
             <small className="rule-note">

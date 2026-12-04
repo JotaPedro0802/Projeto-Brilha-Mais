@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Header from "./components/Header.jsx";
 import HeroSection from "./components/HeroSection.jsx";
 import StorySection from "./components/StorySection.jsx";
@@ -12,9 +12,11 @@ import PwaStatusBar from "./components/PwaStatusBar.jsx";
 import {
   cartStorage,
   orderRepository,
+  pizzaOptionsRepository,
   productRepository,
   settingsRepository,
 } from "./services/dataService.js";
+import { isSupabaseConfigured } from "./services/supabaseClient.js";
 import { isIosSafari, isStandaloneDisplay } from "./services/pwaService.js";
 
 /**
@@ -23,6 +25,9 @@ import { isIosSafari, isStandaloneDisplay } from "./services/pwaService.js";
  */
 export default function App() {
   const [products, setProducts] = useState(() => productRepository.list());
+  const [pizzaOptions, setPizzaOptions] = useState(() =>
+    pizzaOptionsRepository.list()
+  );
   const [orders, setOrders] = useState(() => orderRepository.list());
   const [settings, setSettings] = useState(() => settingsRepository.get());
   const [cart, setCart] = useState(() => cartStorage.load());
@@ -55,6 +60,30 @@ export default function App() {
   useEffect(() => {
     cartStorage.save(cart);
   }, [cart]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured()) return;
+    let active = true;
+
+    Promise.all([
+      settingsRepository.fetchRemote(),
+      productRepository.fetchRemote(),
+      pizzaOptionsRepository.fetchRemote(),
+    ])
+      .then(([remoteSettings, remoteProducts, remotePizzaOptions]) => {
+        if (!active) return;
+        setSettings(remoteSettings);
+        setProducts(remoteProducts);
+        setPizzaOptions(remotePizzaOptions);
+      })
+      .catch((err) => {
+        console.warn("Usando cache local (Supabase indisponível):", err);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -156,13 +185,19 @@ export default function App() {
     setBuilderOpen(true);
   }
 
-  function handleCreateOrder(orderPayload) {
-    const { order, orders: nextOrders } = orderRepository.create(orderPayload);
+  async function handleCreateOrder(orderPayload) {
+    const { order, orders: nextOrders } = await orderRepository.create(orderPayload);
     setOrders(nextOrders);
     setCart([]);
     cartStorage.clear();
     return order;
   }
+
+  const handleRefreshOrders = useCallback(async () => {
+    const remoteOrders = await orderRepository.fetchRemote();
+    setOrders(remoteOrders);
+    return remoteOrders;
+  }, []);
 
   async function handleInstallApp() {
     if (!installPromptEvent) return;
@@ -252,6 +287,7 @@ export default function App() {
       <PizzaBuilderModal
         isOpen={builderOpen}
         products={products}
+        pizzaOptions={pizzaOptions}
         initialFlavorId={builderInitialFlavorId}
         halfAndHalfRule={settings.halfAndHalfRule}
         onClose={() => setBuilderOpen(false)}
@@ -286,17 +322,26 @@ export default function App() {
         orders={orders}
         settings={settings}
         onClose={() => setAdminOpen(false)}
-        onCreateProduct={(payload) => setProducts(productRepository.create(payload))}
-        onUpdateProduct={(id, patch) =>
-          setProducts(productRepository.update(id, patch))
+        onRefreshOrders={handleRefreshOrders}
+        onCreateProduct={async (payload) =>
+          setProducts(await productRepository.create(payload))
         }
-        onDeleteProduct={(id) => setProducts(productRepository.remove(id))}
-        onResetProducts={() => setProducts(productRepository.resetToDefault())}
-        onUpdateOrderStatus={(id, status) =>
-          setOrders(orderRepository.updateStatus(id, status))
+        onUpdateProduct={async (id, patch) =>
+          setProducts(await productRepository.update(id, patch))
         }
-        onClearOrders={() => setOrders(orderRepository.clearAll())}
-        onSaveSettings={(next) => setSettings(settingsRepository.save(next))}
+        onDeleteProduct={async (id) =>
+          setProducts(await productRepository.remove(id))
+        }
+        onResetProducts={async () =>
+          setProducts(await productRepository.resetToDefault())
+        }
+        onUpdateOrderStatus={async (id, status) =>
+          setOrders(await orderRepository.updateStatus(id, status))
+        }
+        onClearOrders={async () => setOrders(await orderRepository.clearAll())}
+        onSaveSettings={async (next) =>
+          setSettings(await settingsRepository.save(next))
+        }
       />
     </div>
   );

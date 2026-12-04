@@ -15,11 +15,16 @@ import { calculatePizzaPricing, formatCurrency } from "../utils/formatters.js";
 export default function PizzaBuilderModal({
   isOpen,
   products,
+  pizzaOptions,
   initialFlavorId,
   halfAndHalfRule,
   onClose,
   onAddPizza,
 }) {
+  const sizes = pizzaOptions?.sizes?.length ? pizzaOptions.sizes : PIZZA_SIZES;
+  const crusts = pizzaOptions?.crusts?.length ? pizzaOptions.crusts : PIZZA_CRUSTS;
+  const extras = pizzaOptions?.extras?.length ? pizzaOptions.extras : PIZZA_EXTRAS;
+
   const [sizeId, setSizeId] = useState("grande");
   const [flavorIds, setFlavorIds] = useState([]);
   const [crustId, setCrustId] = useState("tradicional");
@@ -29,13 +34,13 @@ export default function PizzaBuilderModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    setSizeId("grande");
+    setSizeId(sizes[2]?.id || sizes[0]?.id || "grande");
     setFlavorIds(initialFlavorId ? [initialFlavorId] : []);
-    setCrustId("tradicional");
+    setCrustId(crusts[0]?.id || "tradicional");
     setExtraIds([]);
     setNotes("");
     setQty(1);
-  }, [isOpen, initialFlavorId]);
+  }, [isOpen, initialFlavorId, sizes, crusts]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -55,8 +60,8 @@ export default function PizzaBuilderModal({
   );
 
   const selectedSize = useMemo(
-    () => PIZZA_SIZES.find((s) => s.id === sizeId) || PIZZA_SIZES[2],
-    [sizeId]
+    () => sizes.find((s) => s.id === sizeId) || sizes[2] || sizes[0],
+    [sizeId, sizes]
   );
 
   const selectedFlavors = useMemo(
@@ -68,13 +73,13 @@ export default function PizzaBuilderModal({
   );
 
   const selectedCrust = useMemo(
-    () => PIZZA_CRUSTS.find((c) => c.id === crustId) || PIZZA_CRUSTS[0],
-    [crustId]
+    () => crusts.find((c) => c.id === crustId) || crusts[0],
+    [crustId, crusts]
   );
 
   const selectedExtras = useMemo(
-    () => PIZZA_EXTRAS.filter((extra) => extraIds.includes(extra.id)),
-    [extraIds]
+    () => extras.filter((extra) => extraIds.includes(extra.id)),
+    [extraIds, extras]
   );
 
   const pricing = useMemo(
@@ -124,6 +129,7 @@ export default function PizzaBuilderModal({
         typeof crypto !== "undefined" && crypto.randomUUID
           ? crypto.randomUUID()
           : `${Date.now()}-${Math.random()}`,
+      productId: selectedFlavors.length === 1 ? selectedFlavors[0].id : null,
       name: title,
       detail: detailParts.join(" • "),
       price: pricing.unitPrice,
@@ -162,7 +168,7 @@ export default function PizzaBuilderModal({
           <div className="builder-step">
             <label className="field-label">1. Escolha o tamanho</label>
             <div className="size-options">
-              {PIZZA_SIZES.map((s) => (
+              {sizes.map((s) => (
                 <button
                   key={s.id}
                   type="button"
@@ -216,7 +222,7 @@ export default function PizzaBuilderModal({
           <div className="builder-step">
             <label className="field-label">3. Escolha a borda</label>
             <div className="crust-options">
-              {PIZZA_CRUSTS.map((crust) => (
+              {crusts.map((crust) => (
                 <button
                   key={crust.id}
                   type="button"
@@ -235,7 +241,7 @@ export default function PizzaBuilderModal({
           <div className="builder-step">
             <label className="field-label">4. Adicionais opcionais</label>
             <div className="extra-options">
-              {PIZZA_EXTRAS.map((extra) => {
+              {extras.map((extra) => {
                 const checked = extraIds.includes(extra.id);
                 return (
                   <label key={extra.id} className={checked ? "checked" : ""}>

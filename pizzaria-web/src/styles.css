@@ -2273,3 +2273,71 @@ img {
     width: auto;
   }
 }
+
+
+/* =========================
+   SUPABASE ADMIN AUTH & META
+========================= */
+.admin-header-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-mode-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+}
+
+.admin-mode-pill.remote {
+  border-color: rgba(82, 196, 138, 0.4);
+  color: #8ee0b5;
+  background: rgba(82, 196, 138, 0.1);
+}
+
+.admin-signout-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
+  color: var(--text-secondary);
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 10px;
+}
+
+.admin-signout-btn:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.admin-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.admin-error-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(226, 109, 92, 0.14);
+  border: 1px solid rgba(226, 109, 92, 0.45);
+  color: #f3a69b;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  margin-bottom: 14px;
+}

@@ -1,0 +1,215 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Header from "./components/Header.jsx";
+import HeroSection from "./components/HeroSection.jsx";
+import StorySection from "./components/StorySection.jsx";
+import MenuSection from "./components/MenuSection.jsx";
+import ContactFooter from "./components/ContactFooter.jsx";
+import PizzaBuilderModal from "./components/PizzaBuilderModal.jsx";
+import CartDrawer from "./components/CartDrawer.jsx";
+import CheckoutModal from "./components/CheckoutModal.jsx";
+import AdminModal from "./components/AdminModal.jsx";
+import {
+  cartStorage,
+  orderRepository,
+  productRepository,
+  settingsRepository,
+} from "./services/dataService.js";
+
+/**
+ * Componente raiz da Pizzaria Marchellu's.
+ * Orquestra o estado da aplicação conectado aos repositórios em `src/services/dataService.js`.
+ */
+export default function App() {
+  const [products, setProducts] = useState(() => productRepository.list());
+  const [orders, setOrders] = useState(() => orderRepository.list());
+  const [settings, setSettings] = useState(() => settingsRepository.get());
+  const [cart, setCart] = useState(() => cartStorage.load());
+
+  const [builderOpen, setBuilderOpen] = useState(false);
+  const [builderInitialFlavorId, setBuilderInitialFlavorId] = useState(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [notice, setNotice] = useState("");
+  const toastTimerRef = useRef(null);
+
+  useEffect(() => {
+    cartStorage.save(cart);
+  }, [cart]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const cartCount = useMemo(
+    () => cart.reduce((sum, item) => sum + (item.qty || 1), 0),
+    [cart]
+  );
+
+  function showNotice(message) {
+    setNotice(message);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setNotice(""), 2400);
+  }
+
+  function handleAddProduct(product) {
+    setCart((prev) => {
+      const existingIndex = prev.findIndex(
+        (item) => item.productId === product.id && !item.isCustomPizza
+      );
+      if (existingIndex >= 0) {
+        return prev.map((item, idx) =>
+          idx === existingIndex ? { ...item, qty: item.qty + 1 } : item
+        );
+      }
+      return [
+        ...prev,
+        {
+          key:
+            typeof crypto !== "undefined" && crypto.randomUUID
+              ? crypto.randomUUID()
+              : `${product.id}-${Date.now()}`,
+          productId: product.id,
+          isCustomPizza: false,
+          name: product.name,
+          detail: product.description,
+          price: product.price,
+          qty: 1,
+        },
+      ];
+    });
+    showNotice(`${product.name} adicionado ao pedido`);
+  }
+
+  function handleAddCustomPizza(pizzaItem) {
+    setCart((prev) => [...prev, { ...pizzaItem, isCustomPizza: true }]);
+    showNotice("Pizza personalizada adicionada ao pedido");
+  }
+
+  function handleChangeQty(key, delta) {
+    setCart((prev) =>
+      prev
+        .map((item) =>
+          item.key === key ? { ...item, qty: item.qty + delta } : item
+        )
+        .filter((item) => item.qty > 0)
+    );
+  }
+
+  function handleRemoveCartItem(key) {
+    setCart((prev) => prev.filter((item) => item.key !== key));
+  }
+
+  function handleClearCart() {
+    setCart([]);
+    cartStorage.clear();
+  }
+
+  function handleOpenBuilder(initialFlavorId = null) {
+    setBuilderInitialFlavorId(initialFlavorId);
+    setBuilderOpen(true);
+  }
+
+  function handleCreateOrder(orderPayload) {
+    const { order, orders: nextOrders } = orderRepository.create(orderPayload);
+    setOrders(nextOrders);
+    setCart([]);
+    cartStorage.clear();
+    return order;
+  }
+
+  return (
+    <div className="app">
+      <Header
+        settings={settings}
+        cartCount={cartCount}
+        onOpenCart={() => setCartOpen(true)}
+        onOpenBuilder={() => handleOpenBuilder(null)}
+        onOpenAdmin={() => setAdminOpen(true)}
+      />
+
+      <main>
+        <HeroSection
+          settings={settings}
+          heroImageSrc="/images/hero-marchellus.jpg"
+          onOpenBuilder={() => handleOpenBuilder(null)}
+        />
+
+        <StorySection
+          settings={settings}
+          storyImageSrc="/images/story-marchellus.jpg"
+        />
+
+        <MenuSection
+          products={products}
+          onAddProduct={handleAddProduct}
+          onOpenBuilder={() => handleOpenBuilder(null)}
+          onCustomizeProduct={(product) => handleOpenBuilder(product.id)}
+        />
+
+        <ContactFooter
+          settings={settings}
+          onOpenAdmin={() => setAdminOpen(true)}
+        />
+      </main>
+
+      {notice && (
+        <div className="toast" role="status" aria-live="polite">
+          {notice}
+        </div>
+      )}
+
+      <PizzaBuilderModal
+        isOpen={builderOpen}
+        products={products}
+        initialFlavorId={builderInitialFlavorId}
+        halfAndHalfRule={settings.halfAndHalfRule}
+        onClose={() => setBuilderOpen(false)}
+        onAddPizza={handleAddCustomPizza}
+      />
+
+      <CartDrawer
+        isOpen={cartOpen}
+        cart={cart}
+        settings={settings}
+        onClose={() => setCartOpen(false)}
+        onChangeQty={handleChangeQty}
+        onRemoveItem={handleRemoveCartItem}
+        onClearCart={handleClearCart}
+        onProceedToCheckout={() => {
+          setCartOpen(false);
+          setCheckoutOpen(true);
+        }}
+      />
+
+      <CheckoutModal
+        isOpen={checkoutOpen}
+        cart={cart}
+        settings={settings}
+        onClose={() => setCheckoutOpen(false)}
+        onCreateOrder={handleCreateOrder}
+      />
+
+      <AdminModal
+        isOpen={adminOpen}
+        products={products}
+        orders={orders}
+        settings={settings}
+        onClose={() => setAdminOpen(false)}
+        onCreateProduct={(payload) => setProducts(productRepository.create(payload))}
+        onUpdateProduct={(id, patch) =>
+          setProducts(productRepository.update(id, patch))
+        }
+        onDeleteProduct={(id) => setProducts(productRepository.remove(id))}
+        onResetProducts={() => setProducts(productRepository.resetToDefault())}
+        onUpdateOrderStatus={(id, status) =>
+          setOrders(orderRepository.updateStatus(id, status))
+        }
+        onClearOrders={() => setOrders(orderRepository.clearAll())}
+        onSaveSettings={(next) => setSettings(settingsRepository.save(next))}
+      />
+    </div>
+  );
+}

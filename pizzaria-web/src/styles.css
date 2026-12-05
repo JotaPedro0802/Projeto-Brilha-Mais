@@ -2341,3 +2341,13 @@ img {
   font-size: 12px;
   margin-bottom: 14px;
 }
+
+.admin-product-form {
+  scroll-margin-top: 16px;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.admin-product-form.editing {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.28);
+}

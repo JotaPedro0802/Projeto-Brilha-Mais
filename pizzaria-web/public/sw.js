@@ -1,5 +1,5 @@
-const SHELL_CACHE = "marchellus-shell-v1";
-const RUNTIME_CACHE = "marchellus-runtime-v1";
+const SHELL_CACHE = "marchellus-shell-v2";
+const RUNTIME_CACHE = "marchellus-runtime-v2";
 
 const PRECACHE_URLS = [
   "/",
@@ -49,6 +49,16 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.protocol !== "http:" && url.protocol !== "https:") return;
+
+  // Nunca interceptar módulos do Vite Dev Server
+  if (
+    url.origin === self.location.origin &&
+    (url.pathname.startsWith("/src/") ||
+      url.pathname.startsWith("/@") ||
+      url.pathname.startsWith("/node_modules/"))
+  ) {
+    return;
+  }
 
   // Navegação SPA: Network-First com fallback para index.html em cache
   if (request.mode === "navigate") {

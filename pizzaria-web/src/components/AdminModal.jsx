@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   X,
   Plus,
@@ -8,7 +8,6 @@ import {
   EyeOff,
   Lock,
   RotateCcw,
-  Download,
   ClipboardList,
   Pizza,
   Settings,
@@ -18,7 +17,6 @@ import {
 } from "lucide-react";
 import { ORDER_STATUS_FLOW } from "../config/storeConfig.js";
 import { PRODUCT_CATEGORIES } from "../data/seedData.js";
-import { buildDatabaseExportSnapshot } from "../services/dataService.js";
 import { formatCurrency } from "../utils/formatters.js";
 
 const EMPTY_PRODUCT_FORM = {
@@ -61,6 +59,9 @@ export default function AdminModal({
   const [feedback, setFeedback] = useState("");
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const productFormRef = useRef(null);
+  const productNameInputRef = useRef(null);
 
   useEffect(() => {
     setSettingsDraft(settings);
@@ -161,6 +162,10 @@ export default function AdminModal({
       image: product.image || "",
       tag: product.tag || "",
     });
+    requestAnimationFrame(() => {
+      productFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      productNameInputRef.current?.focus({ preventScroll: true });
+    });
   }
 
   async function handleSaveSettingsSubmit(e) {
@@ -182,20 +187,6 @@ export default function AdminModal({
     } finally {
       setBusy(false);
     }
-  }
-
-  function handleExportJson() {
-    const snapshot = buildDatabaseExportSnapshot();
-    const blob = new Blob([JSON.stringify(snapshot, null, 2)], {
-      type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `marchellus-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-    showToast("Backup JSON exportado.");
   }
 
   return (
@@ -437,7 +428,11 @@ export default function AdminModal({
 
             {activeTab === "menu" && (
               <div className="admin-tab-body">
-                <form className="admin-product-form" onSubmit={handleProductSubmit}>
+                <form
+                  ref={productFormRef}
+                  className={`admin-product-form ${editingId ? "editing" : ""}`}
+                  onSubmit={handleProductSubmit}
+                >
                   <h3>{editingId ? "Editar produto" : "Adicionar novo produto"}</h3>
                   <div className="checkout-grid-2">
                     <div>
@@ -445,6 +440,7 @@ export default function AdminModal({
                         Nome *
                       </label>
                       <input
+                        ref={productNameInputRef}
                         id="adm-p-name"
                         required
                         value={productForm.name}
@@ -808,22 +804,8 @@ export default function AdminModal({
                     <button type="submit" className="btn-primary" disabled={busy}>
                       Salvar configurações
                     </button>
-                    <button
-                      type="button"
-                      className="btn-outline-gold"
-                      onClick={handleExportJson}
-                    >
-                      <Download size={15} /> Exportar JSON (DB)
-                    </button>
                   </div>
                 </form>
-
-                <div className="admin-warning">
-                  <strong>Arquitetura pronta para banco de dados:</strong> Os
-                  repositórios em <code>src/services/dataService.js</code> isolam
-                  produtos, pedidos e configurações do armazenamento local,
-                  mantendo compatibilidade com o Supabase.
-                </div>
               </div>
             )}
           </>
